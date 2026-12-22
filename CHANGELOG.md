@@ -1,6 +1,29 @@
 # Changelog
 
 ## Unreleased
+- **Hide a calendar for now:** a **Calendars** button on Home (and the Calendar page) with a switch per calendar. A
+  calendar switched off leaves Home, the month view and the agenda at once; the button says "2 of 3" meanwhile. It's
+  temporary: *Show all*, the screen going back to Home by itself, or a restart shows every calendar again.
+- **Back to Home after 10 minutes** (was 5), and now a setting: Settings → Look & extras → *Back to Home after*
+  (works at once), or phone setup → Pages.
+- **Photos page** (`"photos"` in pages; Settings → Pages): your photos big, as a slideshow. Swipe left for the next
+  photo and right for the one before (it goes back through what was shown), or use the arrows; Pause / Play; Full
+  screen covers the sidebar too. While it plays it stays on the screen (no going back to Home, no photo frame).
+  Swiping works on touchscreens that act as a mouse or a pen too. An older custom web page with the key `photos` is
+  preserved as `photos-web`, including its PIN.
+- **One Immich album instead of every photo:** `photos.album` = the album's link (from Immich's address bar), its id
+  or its name — or a list of them. Phone setup → Photos → Immich → *Album*. Older Immich servers work too.
+- **Screen orientation** (Settings → Look & extras): for a screen standing on its side, the page turns with it (inside
+  OpenSky — touches still land where you tap) and switches to tall layouts: Home with the week across the top, more
+  events per day in the month view, Lists two across, a day per row in Meals, two stacked landscape photos on the
+  Photos page. Works at once. A display rotated by Raspberry Pi OS gets the tall layouts by itself.
+- **Scrolling with every kind of touchscreen:** besides screens that act as a mouse, drag-to-scroll now handles
+  touchscreens that report as a pen, and finger swipes the browser doesn't scroll by itself. Settings has a
+  finger-sized scrollbar (MagicMirror hides them all), and Settings → System says how your screen reports touches.
+- **Restart and power buttons that work:** a **System** button at the top of Settings jumps straight to Restart
+  OpenSky / Restart Pi / Shut down. *Restart OpenSky* is always there (it restarts itself when it wasn't started
+  as a service). *Restart Pi* and *Shut down* try the desktop's own permission first; if the Pi asks for a password,
+  `opensky power-buttons` (or the installer) allows just those two commands, and the message on the screen says so.
 - **Documentation website:** [cosmojm.github.io/OpenSky](https://cosmojm.github.io/OpenSky/) — the docs with a menu,
   search-friendly pages and a phone layout (thanks @chelming, #13 / #14). The phone setup's Google and Outlook guides
   link there.

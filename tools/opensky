@@ -102,6 +102,15 @@ case "${1:-help}" in
            esac ;;
   edit)    "${EDITOR:-nano}" "$CONFIG/opensky.json" && "$0" check && echo "Run 'opensky restart' to see the changes." ;;
   secrets) "${EDITOR:-nano}" "$CONFIG/secrets.json" && "$0" check && echo "Run 'opensky restart' to use them." ;;
+  power-buttons)   # Settings' Restart Pi / Shut down: allowed without a password (only those two commands)
+           RULE=/etc/sudoers.d/opensky-power
+           if [ "${2:-on}" = off ]; then sudo rm -f "$RULE" && echo "Restart Pi and Shut down on the screen now need a password again."; exit; fi
+           SC="$(command -v systemctl)" || { echo "No systemctl on this computer."; exit 1; }
+           TMP=$(mktemp)
+           printf '# OpenSky: the screen'"'"'s Restart Pi and Shut down buttons (opensky power-buttons off removes this)\n%s ALL=(root) NOPASSWD: %s reboot, %s poweroff\n' "$(id -un)" "$SC" "$SC" > "$TMP"
+           if sudo visudo -cqf "$TMP" && sudo install -m 0440 -o root -g root "$TMP" "$RULE"; then echo "✓ Restart Pi and Shut down on the screen work now (no password needed)."
+           else echo "Couldn't add the permission (nothing was changed)."; rm -f "$TMP"; exit 1; fi
+           rm -f "$TMP" ;;
   *) cat <<EOF
 opensky — your family screen
   opensky restart      apply changed settings (or after an update)
@@ -115,6 +124,7 @@ opensky — your family screen
   opensky rollback     go back to the version before the last update
   opensky backup       make a backup now (to the place chosen in Settings)
   opensky addon music  add-on: this screen becomes an AirPlay + Spotify speaker (a Music page)
+  opensky power-buttons  let Settings' Restart Pi / Shut down work without a password (… off: undo)
 Settings + data: $CONFIG
 EOF
 esac

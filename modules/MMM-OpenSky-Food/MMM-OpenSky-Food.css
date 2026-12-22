@@ -84,3 +84,6 @@
 .fd-act-chose.on { border-color: #2f855a; color: #2f855a; background: #e6f4ea; }
 .fd-d-tally { font-size: 15px; font-weight: 600; color: #6b7280; }
 .fd-d-tally:empty { display: none; }
+
+/* a portrait screen: two columns of places */
+html.os-portrait .fd-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }

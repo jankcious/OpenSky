@@ -39,6 +39,14 @@ function accentOf(v) {
 
 const { file: settingsFile, dir: settingsDir, settings: s } = readSettings();
 const locale = s.locale || {};
+// A web page added as "Photos" before the Photos page existed had the key "photos": it keeps working as "photos-web"
+// (MMM-OpenSky-Settings saves the same rename into opensky.json and secrets.json)
+if (s.embeds && typeof s.embeds === "object" && s.embeds.photos) {
+  let k = "photos-web"; while (s.embeds[k]) k += "-2";
+  s.embeds[k] = s.embeds.photos; delete s.embeds.photos;
+  if (Array.isArray(s.pages)) s.pages = s.pages.map((p) => (p === "photos" ? k : p));
+  s.embedRenamed = { photos: k };
+}
 
 // Sidebar label + icon for every page OpenSky knows (order of `pages` in opensky.json = order in the sidebar)
 const PAGE_INFO = {
@@ -51,7 +59,8 @@ const PAGE_INFO = {
   chores: { label: "Chores" },
   meals: { label: "Meals" },
   food: { label: "Food" },
-  music: { label: "Music" }
+  music: { label: "Music" },
+  photos: { label: "Photos" }
 };
 
 // Curbside pickup: trash day, recycling and yard waste (settings pages) + an optional city preset
@@ -201,6 +210,7 @@ const PAGES = {
         folder: folderPath(s.photos && s.photos.folder) || "~/Pictures",
         usb: !(s.photos && s.photos.usb === false),
         url: (s.photos && s.photos.url) || null,
+        album: (s.photos && s.photos.album) || null,   // Immich: only these albums (a link, an id or a name; or a list)
         intervalSeconds: (s.photos && s.photos.intervalSeconds) || 30
       },
       pickup: pickupSchedule(s.pickup),
@@ -213,6 +223,21 @@ const PAGES = {
     module: "MMM-OpenSky-ListsPage",
     position: "fullscreen_above",
     config: { columns: (s.lists && s.lists.columns) || 4 }
+  }],
+  // a full-screen slideshow with swiping (the same photos as Home's card, whether or not Home shows them)
+  photos: () => [{
+    module: "MMM-OpenSky-Photos",
+    position: "fullscreen_above",
+    config: {
+      photos: {
+        provider: (s.photos && s.photos.provider) || "folder",
+        folder: folderPath(s.photos && s.photos.folder) || "~/Pictures",
+        usb: !(s.photos && s.photos.usb === false),
+        url: (s.photos && s.photos.url) || null,
+        album: (s.photos && s.photos.album) || null,
+        intervalSeconds: (s.photos && s.photos.intervalSeconds) || 30
+      }
+    }
   }],
   wordgame: () => [{
     module: "MMM-OpenSky-WordGame",
@@ -276,7 +301,9 @@ const embeds = (s.embeds && typeof s.embeds === "object") ? s.embeds : {};
 function embedPin(key) {
   try {
     const sec = JSON.parse(fs.readFileSync(process.env.OPENSKY_SECRETS || path.join(settingsDir || CONFIG_DIR, "secrets.json"), "utf8"));
-    const pin = sec && sec.embeds && sec.embeds[key] && sec.embeds[key].pin;
+    const old = Object.keys(s.embedRenamed || {}).find((o) => s.embedRenamed[o] === key);   // (not yet renamed in secrets.json)
+    const e = sec && sec.embeds && (sec.embeds[key] || (old && sec.embeds[old]));
+    const pin = e && e.pin;
     return pin != null && /^\d{4,8}$/.test(String(pin)) ? String(pin).length : 0;
   } catch (e) { return 0; }
 }
@@ -341,7 +368,7 @@ const fixed = [
     config: {
       pages: pages.map((key, index) => ({ key, index, label: (PAGE_INFO[key] || {}).label || key, icon: (PAGE_INFO[key] || {}).icon || key })),
       familyInitial: (familyName.replace(/^the\s+/i, "")[0] || "H").toUpperCase(),
-      idleReturnMinutes: (s.sidebar && Number.isFinite(s.sidebar.idleReturnMinutes)) ? s.sidebar.idleReturnMinutes : 5,
+      idleReturnMinutes: (s.sidebar && Number.isFinite(s.sidebar.idleReturnMinutes)) ? s.sidebar.idleReturnMinutes : 10,
       screenServiceUrl: (s.screen && s.screen.serviceUrl) || null,
       frameMinutes: frameMinutes(s.photos),
       showSettings: true,
@@ -351,7 +378,9 @@ const fixed = [
       dragToScroll: !(s.screen && s.screen.dragToScroll === false),   // a touchscreen that acts as a mouse scrolls too
       lat: Number.isFinite(s.location && s.location.latitude) ? s.location.latitude : null,
       lon: Number.isFinite(s.location && s.location.longitude) ? s.location.longitude : null,
-      scale: (s.look && s.look.scale) || "auto"
+      scale: (s.look && s.look.scale) || "auto",
+      // a screen turned on its side: the page turns with it (Settings → Look & extras → Screen orientation)
+      orientation: ["portrait-right", "portrait-left"].includes(s.look && s.look.orientation) ? s.look.orientation : "landscape"
     }
   }
 ];

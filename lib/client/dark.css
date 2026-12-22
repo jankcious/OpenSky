@@ -123,6 +123,8 @@ body.os-dark .ost-seg button.on { background: var(--dk-raise) !important; color:
 body.os-dark .ost-toggle { background: #3a4557 !important; }
 body.os-dark .ost-toggle.on { background: #2f9e62 !important; }
 body.os-dark .ost-restart { background: var(--os-accent-tint) !important; color: var(--dk-text) !important; }
+body.os-dark .ost-body::-webkit-scrollbar-track { background: var(--dk-tile); }
+body.os-dark .ost-body::-webkit-scrollbar-thumb { border-color: var(--dk-tile); }
 
 /* ---------- Lists popups, keyboard, timer ---------- */
 body.os-dark .osl-undo { background: #e8ebf1 !important; color: #1f2937 !important; }
@@ -199,3 +201,10 @@ body.os-dark .lc-list { background: color-mix(in srgb, var(--list-accent) 14%, #
 body.os-dark :is(.lc-list-title, .lc-add-item) { color: color-mix(in srgb, var(--list-accent) 60%, white) !important; }
 body.os-dark .lc-badge { background: color-mix(in srgb, var(--list-accent) 72%, black) !important; }
 body.os-dark .lc-add-item { background: rgba(255, 255, 255, .05) !important; }
+/* Calendars on / off (the button and its popup) */
+body.os-dark .os-caltog-btn:not(.os-caltog-some) { background: var(--dk-raise) !important; color: var(--dk-text) !important; }
+body.os-dark .os-caltog-row { background: var(--dk-tile) !important; color: var(--dk-muted) !important; }
+body.os-dark .os-caltog-row.on { background: var(--dk-raise) !important; color: var(--dk-text) !important; box-shadow: inset 0 0 0 2px var(--dk-line) !important; }
+body.os-dark .os-caltog-sw { background: #3a4557; }
+body.os-dark .os-caltog-row.on .os-caltog-sw { background: #2f9e62; }
+body.os-dark .os-pop-note { color: var(--dk-muted) !important; }

@@ -53,15 +53,19 @@ Module.register("MMM-OpenSky-Calendar", {
     if (n === "DOM_OBJECTS_CREATED") {
       if (window.OpenSkyEventColors) window.OpenSkyEventColors.configure(this.config.eventColors);
       this.setView(this.view);
-    } else if (n === "PAGE_CHANGED") {
-      if (this.refit) this.refit();   // sizes are only measurable while visible
-      if (this.view === "agenda") this.placeAgenda();
+      this.cx3Lines();
+    } else if (n === "PAGE_CHANGED" || n === "OPENSKY_ORIENTATION") {
+      if (n === "OPENSKY_ORIENTATION") this.cx3Lines();
+      if (this.refit) this.refit();   // sizes are only measurable while visible (or the screen was turned)
+      if (this.view === "agenda") { if (n === "PAGE_CHANGED") this.placeAgenda(); else setTimeout(() => this.placeAgenda(), 50); }
     } else if (n === "CALENDAR_EVENTS" && Array.isArray(payload)) {
       this.events = payload;
       if (this.view === "agenda") this.drawAgenda(true);
     } else if (n === "OPENSKY_PAST_EVENTS") {   // Past events setting changed: redraw the month (its filter) and agenda
       this.sendNotification("CX3_SET_CONFIG", { instanceId: this.config.instanceId });
       if (this.view === "agenda") this.drawAgenda(true);
+    } else if (n === "OPENSKY_CALENDAR_SOURCES") {
+      if (window.OpenSkyCalendarToggle) window.OpenSkyCalendarToggle.update(payload);
     } else if (n === "OPENSKY_IDLE_RESET") {
       if (this.offset !== 0) this.today();
       const home = this.config.view === "agenda" ? "agenda" : "month";
@@ -84,6 +88,7 @@ Module.register("MMM-OpenSky-Calendar", {
       b.onclick = onTap;
       bar.appendChild(b);
     };
+    if (window.OpenSkyCalendarToggle) bar.appendChild(window.OpenSkyCalendarToggle.button((hidden) => this.sendNotification("OPENSKY_CALENDAR_HIDE", { hidden })));
     if (this.config.canAddEvents) button("os-nav-add", `${this.svg("M12 5v14M5 12h14")}<span class="os-nav-text">Add Event</span>`, () => this.sendNotification("CALENDAR_ADD_EVENT", { date: new Date() }), "Add event");
     // Month | Agenda
     const seg = document.createElement("div");
@@ -134,7 +139,7 @@ Module.register("MMM-OpenSky-Calendar", {
   placeAgenda() {
     const cx3 = document.querySelector(".CX3");
     if (!cx3 || !this.agendaEl) return;
-    const r = cx3.getBoundingClientRect();
+    const r = window.OpenSkyView ? window.OpenSkyView.rect(cx3) : cx3.getBoundingClientRect();   // (a turned screen: in the page's directions)
     if (r.width < 10 || r.height < 10) return;
     Object.assign(this.agendaEl.style, { left: `${r.left}px`, top: `${r.top}px`, width: `${r.width}px`, height: `${r.height}px` });
   },
@@ -263,6 +268,15 @@ Module.register("MMM-OpenSky-Calendar", {
   today() {
     this.offset = 0;
     this.sendNotification("CX3_RESET", { instanceId: this.config.instanceId });
+    if (this.cx3Portrait) this.cx3Lines(true);   // (the reset brought back the landscape number of lines)
+  },
+
+  // A portrait screen's month view has tall days: more events fit in each (and cut-off names get a second line)
+  cx3Lines(force = false) {
+    const portrait = document.documentElement.classList.contains("os-portrait");
+    if (!force && portrait === !!this.cx3Portrait) return;
+    this.cx3Portrait = portrait;
+    this.sendNotification("CX3_SET_CONFIG", { instanceId: this.config.instanceId, maxEventLines: portrait ? 6 : 3 });
   },
 
   // CX3 keeps the event on the element's data attributes (dates are epoch milliseconds as strings). Title, place and

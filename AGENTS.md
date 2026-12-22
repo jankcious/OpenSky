@@ -48,6 +48,11 @@ The settings files are found through environment variables set by the services (
   English, es, fr, de, pt). The translator (lib/client/i18n.js) swaps them on the screen and the phone page; text the
   family typed is skipped (add your element to its skip list). `tools/scenarios/i18n-tour.js` fails on a missed phrase.
 - No native dropdowns or date/time pickers on the screen (a finger can't scroll them): call `OpenSkyPicker.enhance(root)` from `lib/client/picker.js`.
+- The screen may be turned on its side (Settings → Screen orientation turns the whole page in CSS): measure layout with
+  `window.OpenSkyView.rect(el)` / `offsetWidth`, turn drags with `OpenSkyView.delta`, size with `var(--vh)` / `var(--vw)`
+  (never raw `vh`/`vw`), and give a page a tall layout under `html.os-portrait` (see docs/development/architecture.md).
+- A swipe area of its own uses `touch-action: none` (drag-to-scroll then leaves it alone) and pointer events, so it
+  works for touch, mouse and pen alike (some touchscreens report as a mouse or a pen).
 - Errors people see are plain and say what to do ("check the app-specific password in secrets.json").
 - Private values never reach a log or the page: node helpers read `secrets.json`; the test harness fails a run if
   any `secrets.json` value appears in MagicMirror's output.

@@ -50,6 +50,7 @@ const inWindow = (mins, from, until) => (from > until ? mins >= from || mins < u
 module.exports = NodeHelper.create({
   start() {
     this.settings = this.load();
+    this.migrateEmbedKeys();
     this.asleep = false;
     this.applied = null;
     this.queue = Promise.resolve();
@@ -148,7 +149,7 @@ module.exports = NodeHelper.create({
   sendState() {
     this.sendSocketNotification("OS_SET_STATE", {
       settings: this.settings, brightness: { method: this.method }, audio: this.audio,
-      canRestart: DRY || !!process.env.INVOCATION_ID,   // running as the systemd service
+      canRestart: DRY || !!process.env.INVOCATION_ID || !!process.versions.electron,   // the systemd service, or Electron restarting itself
       screen: { method: this.settings.screenOff, resolved: screen.resolve(this.settings.screenOff, this.screenAvail || {}), labels: screen.LABELS,
         available: Object.fromEntries(screen.METHODS.map((m) => [m, m === "auto" || m === "soft" || !!(this.screenAvail || {})[m]])) }
     });
@@ -269,6 +270,24 @@ module.exports = NodeHelper.create({
 
   /* ---------- core settings (the same ones the phone page edits) ---------- */
   // forChange: a damaged opensky.json (a typo from editing it by hand) throws, or the change would replace it with
+  // A web page added as "Photos" before the built-in Photos page existed has the key "photos": rename it to
+  // "photos-web" in opensky.json and secrets.json (config.js does the same in memory, so the screen agrees)
+  migrateEmbedKeys() {
+    let s, sec;
+    try { s = this.readSettings(true); sec = this.readSecrets(); } catch (e) { return; }
+    if (!s.embeds || typeof s.embeds !== "object" || !s.embeds.photos) return;
+    let k = "photos-web"; while (s.embeds[k]) k += "-2";
+    s.embeds[k] = s.embeds.photos; delete s.embeds.photos;
+    if (Array.isArray(s.pages)) s.pages = s.pages.map((p) => (p === "photos" ? k : p));
+    try {
+      if (sec.embeds && sec.embeds.photos) { sec.embeds[k] = sec.embeds.photos; delete sec.embeds.photos; this.writeSecrets(sec); }
+      fs.copyFileSync(backup.SETTINGS, `${backup.SETTINGS}.bak`);
+      fs.writeFileSync(`${backup.SETTINGS}.tmp`, JSON.stringify(s, null, 2) + "\n");
+      fs.renameSync(`${backup.SETTINGS}.tmp`, backup.SETTINGS);
+      console.log(`[OpenSky] the web page "photos" is now "${k}" (OpenSky has its own Photos page)`);
+    } catch (e) { console.error(`[OpenSky] couldn't rename the web page "photos": ${e.message}`); }
+  },
+
   // little more than that one setting
   readSettings(forChange) {
     try { return JSON.parse(fs.readFileSync(backup.SETTINGS, "utf8")); } catch (e) {
@@ -279,7 +298,7 @@ module.exports = NodeHelper.create({
 
   sendPrefs(extra = {}) {
     const s = this.readSettings();
-    const names = { home: "Home", calendar: "Calendar", lists: "Lists", chores: "Chores", meals: "Meals", food: "Food", wordgame: "Word Game", timer: "Timer", music: "Music" };
+    const names = { home: "Home", calendar: "Calendar", lists: "Lists", chores: "Chores", meals: "Meals", food: "Food", photos: "Photos", wordgame: "Word Game", timer: "Timer", music: "Music" };
     for (const [k, e] of Object.entries(s.embeds || {})) names[k] = (e && e.title) || k;
     const pages = Array.isArray(s.pages) ? s.pages.filter((p) => names[p]) : ["home", "timer"];
     this.sendSocketNotification("OS_SET_PREFS", {
@@ -287,9 +306,11 @@ module.exports = NodeHelper.create({
       prefs: {
         accent: accent.normalize(s.look && s.look.accent) || "peach",   // (checked: it goes into the panel's HTML)
         theme: ["dark", "auto"].includes(s.look && s.look.theme) ? s.look.theme : "light",
+        orientation: ["portrait-right", "portrait-left"].includes(s.look && s.look.orientation) ? s.look.orientation : "landscape",
         wordgame: (s.wordgame && s.wordgame.source) === "opensky" ? "opensky" : "nyt",
         photos: !(s.photos && s.photos.enabled === false),
         frameMinutes: s.photos && "frameMinutes" in s.photos && Number.isFinite(Number(s.photos.frameMinutes)) ? Math.max(0, Math.min(240, Math.round(Number(s.photos.frameMinutes)))) : 10,
+        idleMinutes: s.sidebar && Number.isFinite(Number(s.sidebar.idleReturnMinutes)) && s.sidebar.idleReturnMinutes !== null ? Math.max(0, Math.min(240, Math.round(Number(s.sidebar.idleReturnMinutes)))) : 10,
         pastEvents: ["grey", "hide"].includes(s.calendar && s.calendar.pastEvents) ? s.calendar.pastEvents : "fade",
         trashDay: (s.pickup && s.pickup.trashDay) || "",
         ...this.pickupPrefs(s.pickup || {})
@@ -349,7 +370,7 @@ module.exports = NodeHelper.create({
       if (!url) err("Please type the page's address");
       key = title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 24) || "web";
       if (/^[^a-z]/.test(key)) key = `web-${key}`;
-      const taken = ["home", "calendar", "lists", "wordgame", "timer", "settings"];
+      const taken = ["home", "calendar", "lists", "wordgame", "timer", "settings", "photos"];
       while (s.embeds[key] || taken.includes(key)) key += "-2";
       s.pages.splice(Math.max(1, s.pages.length - (s.pages[s.pages.length - 1] === "timer" ? 1 : 0)), 0, key);
     }
@@ -384,9 +405,11 @@ module.exports = NodeHelper.create({
       if (a === "peach") delete s.look.accent; else s.look.accent = a;
     }
     if ("theme" in patch) { s.look = s.look || {}; if (["dark", "auto"].includes(patch.theme)) s.look.theme = patch.theme; else delete s.look.theme; }   // live (the sidebar was told)
+    if ("orientation" in patch) { s.look = s.look || {}; if (["portrait-right", "portrait-left"].includes(patch.orientation)) s.look.orientation = patch.orientation; else delete s.look.orientation; }   // live (the sidebar was told)
     if ("pastEvents" in patch) { s.calendar = s.calendar || {}; if (["grey", "hide"].includes(patch.pastEvents)) s.calendar.pastEvents = patch.pastEvents; else delete s.calendar.pastEvents; }   // live (the sidebar was told)
     if ("wordgame" in patch) { s.wordgame = s.wordgame || {}; s.wordgame.source = patch.wordgame === "opensky" ? "opensky" : "nyt"; restartNeeded = true; }
     if ("photos" in patch) { s.photos = s.photos || {}; s.photos.enabled = !!patch.photos; restartNeeded = true; }
+    if ("idleMinutes" in patch) { s.sidebar = s.sidebar || {}; s.sidebar.idleReturnMinutes = Math.max(0, Math.min(240, Math.round(Number(patch.idleMinutes)) || 0)); }   // live (the sidebar was told)
     if ("frameMinutes" in patch) { s.photos = s.photos || {}; s.photos.frameMinutes = Math.max(0, Math.min(240, Math.round(Number(patch.frameMinutes)) || 0)); }   // live (the sidebar was told)
     if ("trashDay" in patch) { s.pickup = s.pickup || {}; s.pickup.trashDay = String(patch.trashDay || ""); restartNeeded = true; }
     const DAY = /^(monday|tuesday|wednesday|thursday|friday)$/;
@@ -447,10 +470,17 @@ module.exports = NodeHelper.create({
     console.log(`[OpenSky] settings: ${action}${DRY ? " (dry run — nothing done)" : ""}`);
     if (DRY) return say(true, "Done (test mode)");
     if (action === "restart-app") {
-      if (!process.env.INVOCATION_ID) return say(false, "OpenSky isn't running as a service here — use Reload instead");
-      // --no-block: systemd restarts us after this returns
-      const r = await run("systemctl", ["--user", "--no-block", "restart", "opensky.service"], 5000);
-      return say(r.ok, r.ok ? "Restarting…" : "Couldn't restart OpenSky");
+      if (process.env.INVOCATION_ID) {
+        // --no-block: systemd restarts us after this returns
+        const r = await run("systemctl", ["--user", "--no-block", "restart", "opensky.service"], 5000);
+        if (r.ok) return say(true, "Restarting…");
+      }
+      // not started by systemd (or it refused): the app starts itself again (MagicMirror's server runs inside Electron)
+      let electronApp = null;
+      try { electronApp = process.versions.electron ? require("electron").app : null; } catch (e) { /* plain Node */ }
+      if (!electronApp) return say(false, "Couldn't restart OpenSky — use Reload instead");
+      setTimeout(() => { electronApp.relaunch(); electronApp.quit(); }, 300);
+      return say(true, "Restarting…");
     }
     if (action === "update") {
       // runs outside OpenSky's own service, so it survives the restart at its end
@@ -458,8 +488,10 @@ module.exports = NodeHelper.create({
       return say(r.ok, r.ok ? "Updating — the screen restarts by itself when it's done (a few minutes)" : "Couldn't start the update (is one already running?)");
     }
     if (action === "reboot" || action === "shutdown") {
-      const r = await run("sudo", ["-n", "systemctl", action === "reboot" ? "reboot" : "poweroff"], 10000);
-      return say(r.ok, r.ok ? (action === "reboot" ? "Restarting the Pi…" : "Shutting down — wait for the green light to stop before unplugging") : "This Pi doesn't allow that without a password");
+      const verb = action === "reboot" ? "reboot" : "poweroff";
+      // the desktop's own permission first (allowed for the person logged in on many systems), then sudo (opensky power-buttons)
+      const r = (await run("systemctl", ["--no-ask-password", verb], 10000)).ok ? { ok: true } : await run("sudo", ["-n", "systemctl", verb], 10000);
+      return say(r.ok, r.ok ? (action === "reboot" ? "Restarting the Pi…" : "Shutting down — wait for the green light to stop before unplugging") : "This Pi asks for a password for that. To allow these buttons, type opensky power-buttons in a terminal on the Pi once");
     }
     return say(false, "Unknown action");
   }

@@ -22,6 +22,24 @@ html, body {
    screen after they are "closed" (learned the hard way). */
 [hidden] { display: none !important; }
 
+/* ===== A screen turned on its side (Settings → Look & extras → Screen orientation) =====
+   The whole page turns a quarter (html[data-os-rot], set by MMM-OpenSky-Sidebar): the body takes the turned size
+   (the screen's height as its width) and everything fixed inside it — the pages, popups, the keyboard — turns with it.
+   The browser maps touches through the turn, so a tap lands where it's seen. Body zoom (the screen's scale) applies to
+   the body's own sizes too, hence the divisions. */
+html[data-os-rot="90"] body,
+html[data-os-rot="270"] body {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: calc(100vh / var(--os-zoom, 1));
+  height: calc(100vw / var(--os-zoom, 1));
+  transform-origin: 0 0;
+}
+html[data-os-rot="90"] body { transform: translateX(calc(100vw / var(--os-zoom, 1))) rotate(90deg); }
+html[data-os-rot="270"] body { transform: translateY(calc(100vh / var(--os-zoom, 1))) rotate(-90deg); }
+html[data-os-rot] { background: #000; }
+
 /* Left edge of page content = sidebar width + gutter (pages position themselves with it) */
 :root { --os-content-left: 112px; }
 
@@ -65,6 +83,12 @@ html, body {
   --os-accent-soft: #ffd8c9;
   --os-accent-tint: #fff1ea;
   --os-accent-dark: #c2410c;
+}
+/* turned a quarter: the page's height is the screen's width (and the other way round) */
+html[data-os-rot="90"],
+html[data-os-rot="270"] {
+  --vh: calc(1vw / var(--os-zoom, 1));
+  --vw: calc(1vh / var(--os-zoom, 1));
 }
 
 /* Shared toast (window.OpenSkyToast / OPENSKY_TOAST) — short messages at the top of the screen */
@@ -113,3 +137,24 @@ body.kb-open .os-pop-overlay { align-items: flex-start; padding-top: calc(3 * va
 .os-chip { min-height: 48px; padding: 0 18px; border: 2px solid #e5e7eb; border-radius: 24px; background: #fff; color: #374151; font: inherit; font-size: 17px; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; touch-action: manipulation; }
 .os-chip.on { border-color: var(--chip, var(--os-accent)); background: var(--chip-bg, var(--os-accent-tint)); color: #1f2937; }
 .os-chip .os-dot { width: 14px; height: 14px; border-radius: 50%; background: var(--chip, #9ca3af); }
+
+/* Calendars on / off for now (OpenSkyCalendarToggle in lib/client/opensky-client.js): the button on Home and the Calendar page */
+.os-caltog-btn { height: 42px; padding: 0 16px 0 12px; border: 0; border-radius: 21px; background: #f3f4f6; color: #374151; font: inherit; font-size: 15px; font-weight: 700;
+  display: inline-flex; align-items: center; gap: 8px; cursor: pointer; white-space: nowrap; touch-action: manipulation; }
+.os-caltog-btn svg { width: 20px; height: 20px; flex: none; }
+.os-caltog-btn.os-caltog-some { background: var(--os-accent); color: #fff; }   /* some calendars are off: easy to see */
+.os-caltog-btn:active { transform: scale(.95); }
+.os-pop-note { margin: -6px 2px 14px; font-size: 16px; color: #6b7280; }
+.os-caltog-pop .os-pop { width: min(560px, 100%); }
+.os-caltog-pop .os-pop-body { gap: 10px; }
+.os-caltog-row { display: flex; align-items: center; gap: 16px; width: 100%; min-height: 68px; padding: 0 18px; border: 0; border-radius: 18px; background: #f3f4f6;
+  color: #9ca3af; font: inherit; font-size: 21px; font-weight: 700; text-align: left; cursor: pointer; touch-action: pan-y; }
+.os-caltog-row.on { background: #fff; color: #1f2937; box-shadow: inset 0 0 0 2px #e5e7eb; }
+.os-caltog-dot { flex: none; width: 22px; height: 22px; border-radius: 50%; opacity: .35; }
+.os-caltog-row.on .os-caltog-dot { opacity: 1; }
+.os-caltog-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.os-caltog-row:not(.on) .os-caltog-name { text-decoration: line-through; }
+.os-caltog-sw { flex: none; position: relative; width: 64px; height: 38px; border-radius: 19px; background: #d1d5db; transition: background .2s; }
+.os-caltog-sw span { position: absolute; top: 4px; left: 4px; width: 30px; height: 30px; border-radius: 50%; background: #fff; box-shadow: 0 1px 4px rgba(0, 0, 0, .25); transition: left .2s; }
+.os-caltog-row.on .os-caltog-sw { background: #3f9467; }
+.os-caltog-row.on .os-caltog-sw span { left: 30px; }

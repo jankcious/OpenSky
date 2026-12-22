@@ -81,6 +81,10 @@ OpenSky's calendar helper listens on port 5747 on the Pi itself. If another prog
 - Nothing shows: add photos from your phone (Settings → Set up from your phone → Photos), or put pictures in `~/Pictures`, or in a folder named `OpenSky` on a USB stick. JPEG, PNG and WebP work, and new photos are found within a few minutes.
 - A photo is sideways: OpenSky follows the photo's own rotation setting. Re-save it from a photo app to fix it.
 - Immich: check `photos.url` (with `http://` and the port, usually `:2283`) and the API key.
+- Immich album: "Immich has no album named …" — check the spelling, or paste the album's link instead (open the album
+  in Immich, copy the browser's address). "Immich can't find that album" — the link or id is wrong, or the API key's
+  user can't see that album (share it with them in Immich).
+- The Photos page doesn't go back to Home by itself while it's playing (that's on purpose); tap Pause and it does.
 
 ## Food
 - **"OpenStreetMap is busy right now"**: the free map service OpenSky gets places from is sometimes overloaded or down
@@ -94,8 +98,13 @@ OpenSky's calendar helper listens on port 5747 on the Pi itself. If another prog
 ## Touch is off, or the time is wrong
 - **Time**: set the time zone with `sudo raspi-config nonint do_change_timezone <Your/Zone>` and restart.
 - **Touch lands in the wrong place**: that's the display's setting in Raspberry Pi OS (Screen Configuration → Touchscreen), not OpenSky's.
-- **Sliders work but lists won't scroll with a finger**: your touchscreen tells the Pi it's a mouse. OpenSky 2.3 and
-  later scroll for those too — run `opensky update`. (Before then, the mouse wheel scrolls.)
+- **Sliders work but lists (or Settings) won't scroll with a finger**: your touchscreen tells the Pi it's a mouse (or a
+  drawing tablet's pen). OpenSky scrolls for those too — run `opensky update` if you're on a version before 2.3.
+  Settings → System → *Touch screen* shows how the screen's touches arrive ("Touch", "Acts as a mouse", "Acts as a
+  pen"). The finger-sized scrollbar on the right of Settings can always be dragged, and a mouse wheel scrolls too.
+- **Restart Pi / Shut down say the Pi asks for a password**: type `opensky power-buttons` once in a terminal on the Pi.
+- **The screen is standing on its side and everything is sideways**: Settings → Look & extras → *Screen orientation*
+  (pick the way the screen's top went; the other one if it comes out upside down).
 
 ## Starting over
 - Settings only: rename `config/opensky.json` and run `./install.sh`. It asks the setup questions again.

@@ -59,7 +59,7 @@
   },
 
   "sidebar": {
-    "idleReturnMinutes": 5
+    "idleReturnMinutes": 10
   },
 
   "timer": {

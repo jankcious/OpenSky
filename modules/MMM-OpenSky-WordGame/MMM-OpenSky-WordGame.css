@@ -85,3 +85,8 @@
 .wg-drow > span { width: 14px; }
 .wg-bar { min-width: 28px; padding: 4px 10px; border-radius: 8px; background: #d9dce1; color: #374151; text-align: right; box-sizing: border-box; }
 .wg-bar.today { background: var(--wg-g); color: #fff; }
+
+/* a portrait screen: the game on top, the family's stats below it */
+html.os-portrait .wg-body { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; }
+html.os-portrait .wg-side { flex-direction: row; align-items: stretch; }
+html.os-portrait .wg-side > * { flex: 1 1 0; min-width: 0; }

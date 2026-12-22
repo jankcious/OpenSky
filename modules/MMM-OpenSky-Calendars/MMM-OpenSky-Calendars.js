@@ -3,6 +3,9 @@
  * MagicMirror notification, so the Home page, the month view and the header's birthday countdown all see them.
  * Each event carries calendarName (the source's name) and color (its color: palette or code), like MagicMirror's calendar.
  * Status for a settings page: OPENSKY_CALENDAR_STATUS { name: "ok" | "error message" }.
+ * Calendars on / off for now (the Calendars button on Home and the Calendar page): OPENSKY_CALENDAR_HIDE { hidden: [names] }
+ *   → their events leave every page; OPENSKY_CALENDAR_SOURCES { sources: [{ name, color }], hidden } says what there is.
+ *   Not saved: everything is back on after a restart and when the screen goes back to Home by itself (OPENSKY_IDLE_RESET).
  */
 Module.register("MMM-OpenSky-Calendars", {
   defaults: {
@@ -16,6 +19,7 @@ Module.register("MMM-OpenSky-Calendars", {
     this.events = new Map();   // source name → events
     this.status = {};
     this.filter = [];          // profile names picked in the top bar; empty = everything
+    this.offCalendars = [];    // calendars switched off for now (by name)
     this.sendSocketNotification("OS_CAL_START", {
       // everything a source type needs (holidays: country/region; google: calendarId) — no colors, no secrets here
       sources: this.config.sources.map((s) => ({ name: s.name, type: s.type || "link", url: s.url || null, fetchMinutes: s.fetchMinutes,
@@ -48,7 +52,7 @@ Module.register("MMM-OpenSky-Calendars", {
       // symbol: [] — MagicMirror's calendar always sets it and CalendarExt3 requires it (calls symbol.join)
       for (const ev of evs) list.push({ ...ev, calendarName: src.name, color, colorName: src.color || null, symbol: [] });
     }
-    const out = this.applyFilter(list);
+    const out = this.applyFilter(list).filter((ev) => !this.offCalendars.includes(ev.calendarName));
     out.sort((a, b) => Number(a.startDate) - Number(b.startDate));
     this.sendNotification("CALENDAR_EVENTS", out);
     if (this.config.sources.some((src) => src.role === "pickup")) this.sendNotification("OPENSKY_PICKUP_EVENTS", pickup);
@@ -66,7 +70,23 @@ Module.register("MMM-OpenSky-Calendars", {
     });
   },
 
+  // the calendars someone can switch off (not the trash-day calendar: it's icons, not events)
+  sendSources() {
+    const sources = this.config.sources.filter((s) => s.role !== "pickup").map((s) => ({ name: s.name, color: s.color || null }));
+    this.sendNotification("OPENSKY_CALENDAR_SOURCES", { sources, hidden: [...this.offCalendars] });
+  },
+  setOff(names) {
+    const known = new Set(this.config.sources.map((s) => s.name));
+    this.offCalendars = [...new Set((Array.isArray(names) ? names : []).map(String).filter((x) => known.has(x)))];
+    this.sendSources();
+    if (this.events.size) this.broadcast();
+  },
+
   notificationReceived(n, p) {
+    if (n === "DOM_OBJECTS_CREATED") { this.sendSources(); return; }
+    if (n === "OPENSKY_CALENDAR_HIDE") { this.setOff(p && p.hidden); return; }
+    // after a while without a touch, every calendar is back on
+    if (n === "OPENSKY_IDLE_RESET") { if (this.offCalendars.length) this.setOff([]); return; }
     if (n === "OPENSKY_PROFILE_FILTER") { this.filter = Array.isArray(p && p.selected) ? p.selected : []; if (this.events.size) this.broadcast(); return; }
     // a page that asks again (e.g. after a reload) gets the current list
     if (n === "OPENSKY_CALENDAR_REFRESH" && this.events.size) this.broadcast();

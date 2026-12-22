@@ -270,10 +270,12 @@ module.exports = async (page, h, app) => {
   await tap("#photos", ".seg button", "Immich");
   await type("#photos input[inputmode=url]", "http://192.168.1.20:2283");
   await type("#photos input[type=password]", "immich-key-abcdef");
+  await type('#photos input[placeholder="All photos"]', "http://192.168.1.20:2283/albums/0f5c3c9e-8a3b-4c1d-9e2f-6a7b8c9d0e1f");
   await pick("#photos", "Change photo every", 60);
   await save();
   S = settings(); sec = secrets();
   ok("photos: Immich address + key (secret) + every minute", S.photos.provider === "immich" && S.photos.url === "http://192.168.1.20:2283" && S.photos.intervalSeconds === 60 && sec.photos?.immich?.apiKey === "immich-key-abcdef", S.photos);
+  ok("photos: an Immich album (its link) is saved with the settings", /\/albums\/0f5c3c9e-8a3b-4c1d-9e2f-6a7b8c9d0e1f$/.test(S.photos.album || ""), S.photos.album);
   await tap("#photos", ".seg button", "Off");
   await save();
   ok("photos: Off", settings().photos.enabled === false);

@@ -158,7 +158,7 @@ Module.register("MMM-OpenSky-Settings", {
     const methodNote = { backlight: "The display's own backlight", ddc: "The monitor's brightness (over HDMI)", software: "Dims the picture (this screen doesn't take brightness commands)" }[st.brightness.method] || "";
     this.panel.innerHTML = `
       <div class="ost-panel" role="dialog" aria-label="Settings">
-        <div class="ost-head"><span class="ost-title">Settings</span><button class="ost-x" aria-label="Close">×</button></div>
+        <div class="ost-head"><span class="ost-title">Settings</span><button class="ost-btn ost-small ost-jump" data-jump="system">System</button><button class="ost-x" aria-label="Close">×</button></div>
         <div class="ost-body">
           <section class="ost-section">
             <h3>Screen</h3>
@@ -188,7 +188,7 @@ Module.register("MMM-OpenSky-Settings", {
               <div class="ost-note"></div>` : `<div class="ost-note">No speaker found. Plug one in (USB, HDMI or the headphone socket) and restart OpenSky.</div>`}
           </section>
           <div class="ost-prefs"></div>
-          <section class="ost-section">
+          <section class="ost-section ost-system">
             <h3>System</h3>
             <div class="ost-status"></div>
             <div class="ost-buttons">
@@ -205,6 +205,8 @@ Module.register("MMM-OpenSky-Settings", {
     const q = (sel) => this.panel.querySelector(sel);
     if (st.audio) q(".ost-section:nth-of-type(3) .ost-note").textContent = st.audio.name;
     q(".ost-x").onclick = () => this.close();
+    // straight to Restart / Shut down at the bottom (whatever the touchscreen, no scrolling needed)
+    q(".ost-jump").onclick = () => q(".ost-system").scrollIntoView({ block: "start" });
     this.bindSlider("brightness", (v) => this.change({ brightness: v }));
     this.bindSlider("dimLevel", (v) => this.change({ eveningDim: { level: v } }));
     this.bindSlider("volume", (v) => this.change({ volume: v }));
@@ -266,6 +268,10 @@ Module.register("MMM-OpenSky-Settings", {
         <div class="ost-note ost-hex-note">Any color as a code, e.g. your team's color (the # is optional).</div>
         <div class="ost-row"><span class="ost-label">Look</span><span class="ost-seg" data-seg="theme">${[["light", "Light"], ["dark", "Dark"], ["auto", "Automatic"]].map(([v, l]) => `<button data-v="${v}" class="${P.prefs.theme === v ? "on" : ""}">${l}</button>`).join("")}</span></div>
         <p class="ost-note">Automatic: dark from sunset to sunrise.</p>
+        <div class="ost-row"><span class="ost-label">Screen orientation</span><select class="ost-select ost-wide" data-pref="orientation">${[["landscape", "Landscape (wide)"], ["portrait-right", "Portrait — screen turned right"], ["portrait-left", "Portrait — screen turned left"]].map(([v, l]) => `<option value="${v}" ${v === (P.prefs.orientation || "landscape") ? "selected" : ""}>${l}</option>`).join("")}</select></div>
+        <p class="ost-note">Standing the screen on its side? Pick the way its top went (right = clockwise); everything turns and gets a tall layout. Works at once; touches still land where you tap.</p>
+        <div class="ost-row"><span class="ost-label">Back to Home after</span><select class="ost-select" data-pref="idleMinutes">${[[0, "Never"], [2, "2 minutes"], [5, "5 minutes"], [10, "10 minutes"], [15, "15 minutes"], [30, "30 minutes"], [60, "1 hour"]].concat([0, 2, 5, 10, 15, 30, 60].includes(P.prefs.idleMinutes) ? [] : [[P.prefs.idleMinutes, `${P.prefs.idleMinutes} minutes`]]).map(([v, l]) => `<option value="${v}" ${v === P.prefs.idleMinutes ? "selected" : ""}>${l}</option>`).join("")}</select></div>
+        <p class="ost-note">Without a touch for this long, popups close, every calendar is shown again and the screen goes back to the first page.</p>
         <div class="ost-row"><span class="ost-label">Past events</span><span class="ost-seg" data-seg="pastEvents">${[["fade", "Faded"], ["grey", "Greyed out"], ["hide", "Hidden"]].map(([v, l]) => `<button data-v="${v}" class="${P.prefs.pastEvents === v ? "on" : ""}">${l}</button>`).join("")}</span></div>
         <p class="ost-note">Events that are over, on the calendar and Home. Greyed out also greys the days already gone.</p>
         <div class="ost-row"><span class="ost-label">Word game</span><span class="ost-seg" data-seg="wordgame"><button data-v="nyt" class="${P.prefs.wordgame === "nyt" ? "on" : ""}">NYT's daily word</button><button data-v="opensky" class="${P.prefs.wordgame === "opensky" ? "on" : ""}">OpenSky's words</button></span></div>
@@ -335,6 +341,10 @@ Module.register("MMM-OpenSky-Settings", {
     box.querySelectorAll('[data-pref="recyclingDay"], [data-pref="yardDay"]').forEach((el) => { el.onchange = (e) => this.savePrefs({ [el.dataset.pref]: e.target.value }); });
     const fm = box.querySelector('[data-pref="frameMinutes"]');
     if (fm) fm.onchange = () => { const m = Number(fm.value) || 0; this.savePrefs({ frameMinutes: m }); this.sendNotification("OPENSKY_FRAME_MINUTES", m); };
+    const idle = box.querySelector('[data-pref="idleMinutes"]');
+    idle.onchange = () => { const m = Number(idle.value) || 0; this.savePrefs({ idleMinutes: m }); this.sendNotification("OPENSKY_IDLE_MINUTES", m); };
+    const orient = box.querySelector('[data-pref="orientation"]');
+    orient.onchange = () => { this.savePrefs({ orientation: orient.value }); this.sendNotification("OPENSKY_ORIENTATION_SET", { orientation: orient.value }); };
     box.querySelectorAll("[data-backup]").forEach((el) => { el.onchange = (e) => this.savePrefs({ backup: { [el.dataset.backup]: el.dataset.backup === "keep" ? Number(e.target.value) : e.target.value } }); });
     box.querySelector('.ost-toggle[data-id="secrets"]').onclick = () => this.savePrefs({ backup: { includeSecrets: !P.backup.includeSecrets } });
     box.querySelector(".ost-backup-now").onclick = (e) => { e.currentTarget.disabled = true; e.currentTarget.textContent = "Backing up…"; this.sendSocketNotification("OS_SET_BACKUP_RUN"); };
@@ -404,10 +414,14 @@ Module.register("MMM-OpenSky-Settings", {
     if (!box) return;
     const s = this.status;
     if (!s) { box.textContent = "Checking…"; return; }
+    const ds = window.OpenSkyDragScroll, input = ds && ds.lastInput;
+    const how = { touch: "Touch", mouse: "Acts as a mouse", pen: "Acts as a pen" }[input];
     const rows = [
       ["Internet", s.internet ? "Connected" : "Not connected"],
       ["Address", s.ip ? `${s.ip}` : "—"],
-      ["OpenSky", (s.version || "—") + (s.updates ? ` · ${s.updateTo || "an update"} available` : s.updates === 0 ? " · up to date" : "")]
+      ["OpenSky", (s.version || "—") + (s.updates ? ` · ${s.updateTo || "an update"} available` : s.updates === 0 ? " · up to date" : "")],
+      // how this screen reports a finger (a touchscreen that acts as a mouse or a pen needs drag to scroll)
+      ["Touch screen", how ? how + (input === "touch" ? "" : ds.on ? " · drag to scroll on" : " · drag to scroll off") : "—"]
     ];
     box.innerHTML = rows.map(() => `<div class="ost-stat"><span></span><b></b></div>`).join("");
     box.querySelectorAll(".ost-stat").forEach((el, i) => { el.children[0].textContent = rows[i][0]; el.children[1].textContent = rows[i][1]; });

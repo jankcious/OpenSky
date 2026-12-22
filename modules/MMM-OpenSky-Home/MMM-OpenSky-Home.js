@@ -73,6 +73,8 @@ Module.register("MMM-OpenSky-Home", {
       return;
     }
     if (n === "OPENSKY_PAST_EVENTS") { this.renderCalendar(); return; }   // Past events setting changed
+    if (n === "OPENSKY_CALENDAR_SOURCES") { if (window.OpenSkyCalendarToggle) window.OpenSkyCalendarToggle.update(payload); return; }
+    if (n === "OPENSKY_ORIENTATION") { this.render(); setTimeout(() => this.fitTitles(), 150); return; }   // the screen was turned: a new shape
     if (n === "OPENSKY_PICKUP_EVENTS" && Array.isArray(payload)) {
       const key = JSON.stringify(payload);
       if (key !== this._pickupKey) { this._pickupKey = key; this.pickupEvents = payload; this.renderCalendar(); }
@@ -105,6 +107,7 @@ Module.register("MMM-OpenSky-Home", {
       this.startPhotos();
       this.sendNotification("OPENSKY_LISTS_REFRESH");
     } else if (n === "OPENSKY_IDLE_RESET") {
+      if (window.OpenSkyCalendarToggle) window.OpenSkyCalendarToggle.close();
       if (this.weekOffset !== 0) { this.weekOffset = 0; this.renderCalendar(); }
     } else if (n === "PAGE_CHANGED") {
       setTimeout(() => this.fitTitles(), 150);   // sizes are only measurable while the page is visible
@@ -117,9 +120,10 @@ Module.register("MMM-OpenSky-Home", {
     this.root.querySelectorAll(".hd-day:not(.hd-nextweek)").forEach((tile) => {
       const pills = [...tile.querySelectorAll(".hd-event")];
       pills.forEach((p) => p.classList.remove("mf-two"));
-      if (!pills.length || tile.getBoundingClientRect().height === 0) return;
-      const inner = () => tile.getBoundingClientRect().bottom - parseFloat(getComputedStyle(tile).paddingBottom);
-      const fits = () => { const last = tile.querySelector(".hd-day-events").lastElementChild; return last.getBoundingClientRect().bottom <= inner() + 0.5; };
+      const box = (el) => window.OpenSkyView.rect(el);   // (the page may be turned for a portrait screen)
+      if (!pills.length || box(tile).height === 0) return;
+      const inner = () => box(tile).bottom - parseFloat(getComputedStyle(tile).paddingBottom);
+      const fits = () => { const last = tile.querySelector(".hd-day-events").lastElementChild; return box(last).bottom <= inner() + 0.5; };
       window.OpenSkyFit.grow(pills, ".hd-event-title", fits);
     });
   },
@@ -157,6 +161,8 @@ Module.register("MMM-OpenSky-Home", {
     root.querySelector(".hd-prev").onclick = () => { this.weekOffset--; this.renderCalendar(); };
     root.querySelector(".hd-next").onclick = () => { this.weekOffset++; this.renderCalendar(); };
     root.querySelector(".hd-today").onclick = () => { this.weekOffset = 0; this.renderCalendar(); };
+    // Calendars on / off for now (MMM-OpenSky-Calendars filters; every page follows)
+    if (window.OpenSkyCalendarToggle) root.querySelector(".hd-nav").prepend(window.OpenSkyCalendarToggle.button((hidden) => this.sendNotification("OPENSKY_CALENDAR_HIDE", { hidden })));
     const add = root.querySelector(".hd-add");
     if (add) add.onclick = () => this.sendNotification("CALENDAR_ADD_EVENT", { date: new Date() });
     const seeAll = root.querySelector(".hd-see-all");
@@ -178,7 +184,7 @@ Module.register("MMM-OpenSky-Home", {
     if (!this.photoInit) {
       this.photoInit = true;
       const p = this.config.photos;
-      this.sendSocketNotification("PHOTO_INIT", { provider: p.provider, folder: p.folder, usb: p.usb, url: p.url });
+      this.sendSocketNotification("PHOTO_INIT", { provider: p.provider, folder: p.folder, usb: p.usb, url: p.url, album: p.album });
     }
     if (this.photoTimer && !restart) return;
     clearInterval(this.photoTimer);
@@ -212,7 +218,7 @@ Module.register("MMM-OpenSky-Home", {
     const load = (ph) => new Promise((resolve, reject) => { const img = new Image(); img.onload = () => resolve(img); img.onerror = reject; img.src = url(ph); });
     Promise.all(photos.map(load)).then((imgs) => {
       this.photoPending = 0;
-      const box = card.getBoundingClientRect();
+      const box = { width: card.offsetWidth, height: card.offsetHeight };   // its own size (also on a turned screen)
       const layer = document.createElement("div");
       layer.className = "hd-ph-layer" + (photos.length === 2 ? " pair" : "");
       photos.forEach((ph, k) => {

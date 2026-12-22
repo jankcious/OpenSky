@@ -332,3 +332,12 @@ body.os-past-grey .hd-event.passed { filter: grayscale(1); opacity: .5; }
 .hd-chore-n { min-width: 18px; height: 18px; padding: 0 4px; border-radius: 9px; background: #dde3ea; color: #374151; display: inline-flex; align-items: center; justify-content: center; font-size: 12px; line-height: 1; }
 .hd-chores-done { background: #e6f4ea; color: #1e7b3a; }
 .hd-meal span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* ---------- a portrait screen (html.os-portrait, Settings → Screen orientation): the week across the top, the lists
+   and a photo side by side below it ---------- */
+html.os-portrait .hd-root { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1.5fr) minmax(0, 1fr); }
+html.os-portrait .hd-right { flex-direction: row; }
+html.os-portrait .hd-right > .hd-lists { flex: 1.45 1 0; min-width: 0; }
+html.os-portrait .hd-photo { flex: 1 1 0; min-width: 0; }
+html.os-portrait .hd-root.hd-no-lists .hd-photo { flex: 1 1 auto; }
+html.os-portrait .os-frame-info { left: 28px; right: 28px; bottom: 28px; max-width: none; }

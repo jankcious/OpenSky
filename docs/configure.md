@@ -61,9 +61,20 @@ sets both. What the family types (event titles, list items, names) is never tran
 `scale`: OpenSky is laid out for a 1920×1080 screen and is scaled to fit yours (`"auto"`): a 1280×720 screen shows
 the same layout at two-thirds size, a 4K screen at double size. Want it bigger or smaller? Use a number, e.g. `1.2`.
 
-**Touchscreens that act as a mouse:** some touchscreens tell the Pi they're a mouse. OpenSky scrolls for a drag
-from those too (Settings, Lists, the agenda, Food, any list), with no setting needed: a real touchscreen is left to
-the browser exactly as before. To turn it off: `"screen": { "dragToScroll": false }`.
+**Touchscreens that act as a mouse (or a pen):** some touchscreens tell the Pi they're a mouse, or a drawing tablet's
+pen. OpenSky scrolls for a drag from those too (Settings, Lists, the agenda, Food, any list), with no setting needed:
+a real touchscreen is left to the browser exactly as before (and if the browser doesn't scroll a finger swipe for some
+reason, OpenSky does). Settings also has a finger-sized scrollbar you can drag, and Settings → System → *Touch screen*
+says how your screen's touches arrive. To turn drag-to-scroll off: `"screen": { "dragToScroll": false }`.
+
+**Screen orientation (a screen standing on its side):** `"look": { "orientation": "portrait-right" }` — or
+`"portrait-left"`; leave it out for landscape. Turn the screen a quarter turn and pick the way its top went
+(*right* = clockwise). Everything turns with it, inside OpenSky (nothing changes in Raspberry Pi OS, so touches still
+land exactly where you tap), and the pages switch to tall layouts: Home shows the week across the top with the lists
+and a photo below it, the month view gets room for more events, Lists stack two across, Meals shows a day per row, and
+the Photos page shows landscape photos two at a time, one above the other. Easiest to try on the screen: Settings →
+Look & extras → *Screen orientation* (works at once). If you rotate the display in Raspberry Pi OS instead, leave this
+on landscape: OpenSky sees the tall screen and uses the tall layouts by itself.
 
 `accent`: the color of buttons, highlights and the active page: any palette color name (see Calendars) or any
 color as a code, `"#rrggbb"` (or the short `"#rgb"`), e.g. `"#3b82f6"` or your team's color. Leave it out for the
@@ -88,6 +99,7 @@ These are the buttons on the left, in this order. The first one is where the scr
 | `chores` | chores for each person with stars and rewards — see *Chores* below |
 | `meals` | the week's meals — see *Meals* below |
 | `food` | places to eat near home — see *Food* below |
+| `photos` | your photos big, as a slideshow: swipe left / right for the next / previous one, pause, full screen — see *Photos* below |
 | `wordgame` | a daily five-letter word puzzle for the whole family (one shared board a day, family stats) |
 | `timer` | kitchen timers with a chime |
 | `music` | **add-on**: what's playing on the screen's speakers, with play / pause / skip and the volume — see [Music add-on](music.md) |
@@ -123,6 +135,9 @@ pick an icon, optionally lock it with a PIN, then **Restart now**. Edit or remov
   ```
   With a PIN, the page asks for it **every time** it's opened; leaving the page, the screen going to sleep or the
   auto-return to Home lock it again. Five wrong PINs in a row → a 30-second pause.
+- If an older setup already had a custom web page with the key `photos`, OpenSky renames its key to `photos-web`
+  automatically (including its page entry and PIN), so the new built-in Photos page can use `photos`. The custom page
+  keeps its label and address.
 
 ## Weather
 ```json
@@ -180,6 +195,12 @@ What the phone page writes (you never need to edit this by hand):
 ```
 
 ## Calendars
+
+**Hide a calendar for now:** the **Calendars** button on Home's week (and on the Calendar page) lists every calendar
+with a switch. Switch one off and its events leave Home, the month view and the agenda at once; the button then says
+e.g. *2 of 3*. *Show all* brings them back, and so does the screen going back to Home by itself after the quiet
+minutes (and a restart) — it's never saved. To leave a calendar out for good, remove it in phone setup → Calendars.
+
 OpenSky can show any number of calendars, each with its own color. Some can also be **added to and edited from the screen**.
 
 ```json
@@ -336,8 +357,21 @@ A **Food** page (phone setup → Food, or add `"food"` to `pages`): places to ea
 - `usb`: also show photos from a plugged-in USB stick. Put them in a folder named **`OpenSky`** on the stick; the rest of the stick is ignored.
 - Two portrait photos are shown side by side. The date a photo was taken is shown when the photo has it.
 - **Immich** (your own photo server): `"provider": "immich", "url": "http://192.168.1.20:2283"`. Put an API key in
-  `secrets.json → photos.immich.apiKey`; create it in Immich under Account Settings → *API Keys*.
-- `"enabled": false`: no photo card.
+  `secrets.json → photos.immich.apiKey`; create it in Immich under Account Settings → *API Keys* (a key with chosen
+  permissions needs at least `asset.read`, `asset.view` and, for albums, `album.read`).
+- **Just one Immich album** (instead of every photo): `"album": "http://192.168.1.20:2283/albums/0f5c3c9e-…"` — open
+  the album in Immich and copy the address from the browser — or the album's id, or its name (`"album": "Family
+  favorites"`). Several albums: a list, `"album": ["Family favorites", "Beach 2026"]`. Also in phone setup → Photos →
+  Immich → *Album*. Applies to Home's photo card, the photo frame and the Photos page.
+- `"enabled": false`: no photo card on Home (and no photo frame). The Photos page still works if it's in `pages`.
+
+**The Photos page** (`"photos"` in `pages`; turn it on in Settings → Pages or phone setup → Pages): the same photos as
+Home's card, filling the screen beside the sidebar. **Swipe left** for the next photo, **swipe right** for the one
+before (it goes back through what was shown), or use the arrows; a tap shows or hides the buttons. It moves on by
+itself every `intervalSeconds`; **Pause** stops it. **Full screen** covers the sidebar too (tap, then the button, to
+get it back). While it's playing, the screen stays on the Photos page instead of going back to Home after the quiet
+minutes, and the photo frame doesn't start; paused, it behaves like any other page. Swiping works on every kind of
+touchscreen, including ones that act as a mouse.
 
 ## Trash, recycling and yard waste
 ```json
@@ -368,10 +402,10 @@ screen and phone setup → Extras set all of this; only `trashDay` is needed.
 
 ## Screen and timers
 ```json
-"sidebar": { "idleReturnMinutes": 5 },
+"sidebar": { "idleReturnMinutes": 10 },
 "timer":   { "quickAddMinutes": [5, 10, 15, 30, 45, 60], "chimeVolume": 0.6 }
 ```
-- `idleReturnMinutes`: after this many minutes without a touch, open pop-ups close and the screen returns to the first page. A running timer stays put. `0` turns this off.
+- `idleReturnMinutes` (default 10): after this many minutes without a touch, open pop-ups close, every calendar is shown again and the screen returns to the first page. A running timer or a playing Photos slideshow stays put. `0` turns this off. Also on the screen (Settings → Look & extras → *Back to Home after*, works at once) and in phone setup → Pages.
 - **Sleep** (bottom left) blacks out the screen until the next touch.
 - `quickAddMinutes`: the timer's quick buttons. `chimeVolume` runs from 0 to 1.
 
@@ -392,9 +426,14 @@ if you use a real keyboard. Dates and times use pickers instead.
 | Sleep at night | The screen goes dark at "Off at" and comes back at "On at". A touch wakes it; it sleeps again after 3 quiet minutes. A running timer keeps it on. |
 | Volume / Test | The Pi's speaker volume; Test plays the timer chime. |
 | Pages | Turn pages on/off and change their order (also on the phone). |
-| Look & extras | Accent color, word game (NYT's word or OpenSky's), photo slideshow on/off, past events (faded, greyed out or hidden), trash, recycling and yard-waste days. |
+| Look & extras | Accent color, light / dark, **screen orientation** (landscape, or portrait for a screen standing on its side — works at once), **back to Home after** (minutes without a touch; default 10), word game (NYT's word or OpenSky's), photo slideshow on/off, past events (faded, greyed out or hidden), trash, recycling and yard-waste days. |
 | Backups | Every night to a USB stick, a network folder or the Pi itself — the list shows what the Pi can reach right now; keep 7–90; passwords included only if you switch it on; **Back up now**. |
-| System | Internet, the Pi's address, the OpenSky version (and **Update** when there is one), Reload, Restart OpenSky, Restart Pi, Shut down. The last three ask you to tap twice. |
+| System | Internet, the Pi's address, the OpenSky version (and **Update** when there is one), how your **touch screen** reports touches, Reload, Restart OpenSky, Restart Pi, Shut down. Update, Restart Pi and Shut down ask you to tap twice. The **System** button at the top of Settings jumps straight here. |
+
+**Restart Pi and Shut down** need permission to restart the Pi. The installer offers it (*"Let the screen's Restart
+Pi and Shut down buttons work without a password?"*); later, type `opensky power-buttons` once in a terminal on the Pi
+(it allows exactly those two commands without a password; `opensky power-buttons off` takes it back). **Restart
+OpenSky** always works: it restarts the screen's service, or OpenSky restarts itself if it was started another way.
 
 ## Phone setup
 ```json

@@ -160,7 +160,7 @@ Module.register("MMM-OpenSky-Keyboard", {
       box.appendChild(b);
     }
     this.root.appendChild(box);
-    const r = key.getBoundingClientRect(), root = this.root.getBoundingClientRect();
+    const V = window.OpenSkyView, r = V ? V.rect(key) : key.getBoundingClientRect(), root = V ? V.rect(this.root) : this.root.getBoundingClientRect();
     box.style.left = `${Math.max(4, Math.min(root.width - box.offsetWidth - 4, r.left - root.left + r.width / 2 - box.offsetWidth / 2))}px`;
     box.style.top = `${r.top - root.top - box.offsetHeight - 8}px`;
     this.heldShown = key;

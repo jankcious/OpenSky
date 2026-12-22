@@ -57,6 +57,8 @@ if [ $UNINSTALL = 1 ]; then
   [ -f "$UNITS/opensky-airplay.service" ] || [ -f "$UNITS/opensky-spotify.service" ] && "$REPO/tools/addons/music.sh" remove
   rm -f "$UNITS/opensky.service" "$UNITS/opensky-calendar.service" "$AUTOSTART" "$HOME/.local/bin/opensky"
   for f in /etc/udev/rules.d/90-opensky-backlight.rules /etc/modules-load.d/opensky-i2c.conf /etc/NetworkManager/conf.d/90-opensky-wifi.conf; do [ -f "$f" ] && sudo rm -f "$f"; done
+  # (only root can see into /etc/sudoers.d)
+  sudo -n -l "$(command -v systemctl)" reboot >/dev/null 2>&1 && { sudo rm -f /etc/sudoers.d/opensky-power || true; }
   systemctl --user daemon-reload 2>/dev/null || true
   ok "Stopped and removed. Your settings and data are still in $CONFIG"
   if ask "Also delete the runtime in $RUNTIME (MagicMirror, Node.js, Python)?" n; then rm -rf "$RUNTIME"; ok "Deleted $RUNTIME"; fi
@@ -261,6 +263,14 @@ if [ -d /sys/class/net/wlan0/wireless ] && [ -d /etc/NetworkManager/conf.d ] && 
     printf '[connection]\n# OpenSky: Wi-Fi power saving can make the Pi miss phones trying to reach it (phone setup)\nwifi.powersave = 2\n' | sudo tee "$WIFI_CONF" >/dev/null
     sudo iw dev wlan0 set power_save off 2>/dev/null || true
     ok "Wi-Fi stays awake"
+  fi
+fi
+
+# ---------------------------------------------------------------- Settings' Restart Pi / Shut down buttons
+# They run `sudo -n systemctl reboot|poweroff`; a user whose sudo asks for a password can allow just those two
+if ! sudo -n -l "$(command -v systemctl)" reboot >/dev/null 2>&1; then
+  if ask "Let the screen's Restart Pi and Shut down buttons work without a password? (needs sudo)" y; then
+    "$REPO/tools/opensky" power-buttons || true
   fi
 fi
 

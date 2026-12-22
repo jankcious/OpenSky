@@ -44,7 +44,8 @@ The first video: [I Built My Family's Smart Calendar on a Raspberry Pi](https://
 - **Meals:** plan the week's meals; a saved meal's ingredients go on your grocery list in one tap.
 - **Lists:** to-dos and groceries — kept on the Pi, in Todoist or Home Assistant. Check off with Undo.
 - **Food:** places to eat near home — open now, takeout, favorites, "Surprise me".
-- **Timer**, word game, holiday & birthday countdown, your team's game day, photos from your phone, a folder, a USB stick or Immich — and a **photo frame** when nobody's using it.
+- **Timer**, word game, holiday & birthday countdown, your team's game day, photos from your phone, a folder, a USB stick or Immich (or just one Immich album) — a **Photos page** to swipe through them, and a **photo frame** when nobody's using it.
+- **Stand it up:** a portrait orientation with tall layouts, for a screen on its side.
 - Works with Google, iCloud, Fastmail, Nextcloud, Outlook / Microsoft 365 (editing needs an advanced setup) or any calendar link — or no account at all.
 - **Light or dark** (or automatic at sunset), and in **English, Español, Français, Deutsch or Português (Brasil)** — translation fixes welcome.
 - **Your own web pages** as pages — a Home Assistant dashboard, a camera, a school portal — with the on-screen

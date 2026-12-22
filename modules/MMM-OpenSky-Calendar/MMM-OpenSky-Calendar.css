@@ -273,6 +273,10 @@
   -webkit-box-orient: vertical;
   overflow-wrap: anywhere;
 }
+/* a portrait screen (Settings → Screen orientation): narrow days with room for more lines, so a two-line event
+   puts its time on the first line and its name below, across the whole day */
+html.os-portrait .CX3 .event.mf-two .headline { flex-wrap: wrap !important; row-gap: 1px !important; }
+html.os-portrait .CX3 .event.mf-two .time { flex: 0 0 100%; }
 .CX3 .event .symbol {
   flex-shrink: 0;
   font-size: 14px !important;

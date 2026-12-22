@@ -693,7 +693,9 @@
       photoManager()
     ] : m === "immich" ? [
       field("Immich address", text(P.url, (v) => { P.url = v.trim(); change(); }, { placeholder: "http://192.168.1.20:2283", inputmode: "url", autocapitalize: "off" })),
-      field("Immich API key", secretInput("photos.immich.apiKey", "Paste the key"), "In Immich: Account Settings → API Keys.")
+      field("Immich API key", secretInput("photos.immich.apiKey", "Paste the key"), "In Immich: Account Settings → API Keys."),
+      field("Album (optional)", text(Array.isArray(P.album) ? P.album.join(", ") : P.album, (v) => { const list = v.split(",").map((x) => x.trim()).filter(Boolean); if (list.length > 1) P.album = list; else if (list.length) P.album = list[0]; else delete P.album; change(); }, { placeholder: "All photos", autocapitalize: "off" }),
+        "Only the photos in one album: open the album in Immich and paste its link here (or type the album's name). Several: separate them with commas. Empty = every photo.")
     ] : [el("p", { class: "hint" }, "No photo card — the lists get more room.")]));
     draw(mode);
     return section("photos", "photos", "Photos", "A slideshow on the Home page",
@@ -841,7 +843,7 @@
   }
 
   function pagesCard() {
-    const names = { home: "Home", calendar: "Calendar", lists: "Lists", chores: "Chores", meals: "Meals", food: "Food", wordgame: "Word Game", timer: "Timer", music: "Music" };
+    const names = { home: "Home", calendar: "Calendar", lists: "Lists", chores: "Chores", meals: "Meals", food: "Food", photos: "Photos", wordgame: "Word Game", timer: "Timer", music: "Music" };
     for (const [k, e] of Object.entries(S.embeds)) names[k] = (e && e.title) || k;
     const all = [...S.pages.filter((p) => names[p]), ...Object.keys(names).filter((k) => !S.pages.includes(k))];
     const box = el("div", { class: "rows" });
@@ -854,7 +856,13 @@
           el("button", { type: "button", class: "mini", "aria-label": "Down", disabled: i === S.pages.length - 1, onclick: () => { S.pages.splice(i, 1); S.pages.splice(i + 1, 0, k); change(); render(); }, html: ICON.down })) : null,
         toggle(on, (v) => { if (v) S.pages.push(k); else if (S.pages.length > 1) S.pages.splice(S.pages.indexOf(k), 1); change(); render(); }, names[k])));
     });
-    return section("pages", "pages", "Pages", "The buttons down the left side, top to bottom. The first is where the screen goes back to when idle.", box);
+    const sb = S.sidebar && typeof S.sidebar === "object" ? S.sidebar : {};
+    const idle = Number.isFinite(Number(sb.idleReturnMinutes)) && sb.idleReturnMinutes !== null ? Number(sb.idleReturnMinutes) : 10;
+    const idleOpts = [[0, "Never"], [2, "2 minutes"], [5, "5 minutes"], [10, "10 minutes"], [15, "15 minutes"], [30, "30 minutes"], [60, "1 hour"]];
+    if (!idleOpts.some(([v]) => v === idle)) idleOpts.push([idle, `${idle} minutes`]);
+    return section("pages", "pages", "Pages", "The buttons down the left side, top to bottom. The first is where the screen goes back to when idle.", box,
+      field("Back to Home after", select(idleOpts, idle, (v) => { S.sidebar = { ...(S.sidebar || {}), idleReturnMinutes: Number(v) }; change(); }),
+        "Without a touch for this long, popups close, every calendar is shown again and the screen goes back to the first page."));
   }
 
   function webRow(k, e, sub, onclick, extra) {
@@ -883,7 +891,7 @@
       err), [["Cancel", "", () => {}], ["Add", "primary", () => {
       let key = d.title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 24) || "web";
       if (/^[^a-z]/.test(key)) key = `web-${key}`;
-      const reserved = ["home", "calendar", "lists", "wordgame", "timer", "settings"];
+      const reserved = ["home", "calendar", "lists", "wordgame", "timer", "settings", "photos"];
       while (S.embeds[key] || reserved.includes(key)) key += "-2";
       const bad = !d.title ? "Please give it a label" : !/^https?:\/\/\S+$/i.test(d.url) ? "The address starts with http:// or https://" : d.pin && !/^\d{4,8}$/.test(d.pin) ? "A PIN is 4 to 8 digits" : null;
       if (bad) { err.textContent = bad; return false; }
@@ -967,6 +975,10 @@
       accentField(),
       field("Look", seg([["light", "Light"], ["dark", "Dark"], ["auto", "Automatic"]], ["dark", "auto"].includes(S.look && S.look.theme) ? S.look.theme : "light", (v) => { S.look = S.look || {}; if (v === "light") delete S.look.theme; else S.look.theme = v; change(); }),
         "Automatic: dark from sunset to sunrise."),
+      field("Screen orientation", select([["landscape", "Landscape (wide)"], ["portrait-right", "Portrait — screen turned right"], ["portrait-left", "Portrait — screen turned left"]],
+        ["portrait-right", "portrait-left"].includes(S.look && S.look.orientation) ? S.look.orientation : "landscape",
+        (v) => { S.look = S.look || {}; if (v === "landscape") delete S.look.orientation; else S.look.orientation = v; change(); }),
+        "For a screen standing on its side: pick the way its top went (right = clockwise). Easiest to try on the screen: Settings → Look & extras."),
       field("Trash day", select(days, pk.trashDay || "", (v) => { pk.trashDay = v; change(); drawPickup(); })),
       (info.presets || []).length ? field("City pickup schedule", select([["", "None — just my trash day"], ...info.presets.map((p) => [p, p.replace(/-/g, " ").replace(/\b\w/g, (c) => c.toUpperCase()).replace(/ (\w\w)$/, (m) => m.toUpperCase())])], pk.preset || "", (v) => { pk.preset = v; change(); drawPickup(); }), "Adds recycling, yard waste and holiday delays.") : null,
       pickupBox,

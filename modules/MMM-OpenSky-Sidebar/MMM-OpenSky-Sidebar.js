@@ -17,7 +17,7 @@ Module.register("MMM-OpenSky-Sidebar", {
     pages: [],                   // [{ key, label, icon, index }] — built by config.js from opensky.json
     familyInitial: "H",
     screenServiceUrl: null,      // e.g. "http://127.0.0.1:5000" when the OpenSky screen service is installed
-    idleReturnMinutes: 5,
+    idleReturnMinutes: 10,
     frameMinutes: 10,      // photo frame mode after this long without a touch (0 = never); Home shows it
     showSettings: false,         // true once a settings page/module is installed
     accent: null,                // opensky.json → look.accent: a palette color name ("teal") or "#rrggbb"; null = peach
@@ -25,6 +25,7 @@ Module.register("MMM-OpenSky-Sidebar", {
     lat: null,
     lon: null,
     scale: "auto",               // opensky.json → look.scale: "auto" fits the 1920×1080 design to the screen; or a number (e.g. 1.2)
+    orientation: "landscape",    // look.orientation: "landscape" | "portrait-right" | "portrait-left" (the screen turned a quarter)
     ui: { width: 92, gap: 8, tile: 76, icon: 28, font: 12 }
   },
 
@@ -41,13 +42,14 @@ Module.register("MMM-OpenSky-Sidebar", {
     this.idleHandled = false;
     const touch = () => { this.lastActivity = Date.now(); this.idleHandled = false; };
     ["pointerdown", "touchstart", "keydown", "wheel"].forEach((ev) => document.addEventListener(ev, touch, { capture: true, passive: true }));
-    if (this.config.idleReturnMinutes > 0) setInterval(() => this.checkIdle(), 10 * 1000);
+    this.idleMinutes = Number(this.config.idleReturnMinutes) || 0;   // Settings can change it (OPENSKY_IDLE_MINUTES)
+    setInterval(() => this.checkIdle(), 10 * 1000);
     this.frameMinutes = Number(this.config.frameMinutes) || 0;
     this.frameOn = false;
     setInterval(() => this.checkFrame(), 10 * 1000);
     document.documentElement.style.setProperty("--os-side-width", `${this.config.ui.width}px`);
     this.applyAccent(this.config.accent);
-    this.applyScale();
+    this.applyOrientation(this.config.orientation);   // (also applies the scale)
     window.addEventListener("resize", () => this.applyScale());
     // translate what every page shows (lib/client/i18n.js); the family's own words are left alone
     if (window.OpenSkyI18n) { document.documentElement.lang = window.OpenSkyI18n.lang; window.OpenSkyI18n.watch(document.body); }
@@ -72,14 +74,42 @@ Module.register("MMM-OpenSky-Sidebar", {
     this.pastMode = m;
   },
 
-  // OpenSky is laid out for 1920×1080; other screens get the same layout scaled to fit (a 1280×720 screen at 2/3,
-  // a 4K screen at 2×), so nothing is cut off or tiny. look.scale overrides it.
+  // OpenSky is laid out for 1920×1080 (a portrait screen: 1080×1920); other screens get the same layout scaled to fit
+  // (a 1280×720 screen at 2/3, a 4K screen at 2×), so nothing is cut off or tiny. look.scale overrides it.
+  // A screen taller than wide (turned in Settings, or by the Pi itself) gets html.os-portrait: the pages' portrait layouts.
   applyScale() {
+    const rot = window.OpenSkyView ? window.OpenSkyView.rot() : 0;
+    const W = rot ? window.innerHeight : window.innerWidth, H = rot ? window.innerWidth : window.innerHeight;
+    const portrait = H > W * 1.05;
+    const root = document.documentElement;
+    const changed = root.classList.contains("os-portrait") !== portrait;
+    root.classList.toggle("os-portrait", portrait);
     const fixed = Number(this.config.scale);
-    const auto = Math.min(window.innerWidth / 1920, window.innerHeight / 1080);
+    const auto = portrait ? Math.min(W / 1080, H / 1920) : Math.min(W / 1920, H / 1080);
     const z = fixed > 0 ? fixed : Math.max(0.5, Math.min(2.5, auto));
     document.body.style.zoom = Math.abs(z - 1) < 0.01 ? "" : String(z);
-    document.documentElement.style.setProperty("--os-zoom", String(z));
+    root.style.setProperty("--os-zoom", String(z));
+    if (changed && this.orientationReady) this.orientationChanged();
+  },
+
+  // Screen orientation (Settings → Look & extras): the page is turned a quarter inside the app, so a screen that's
+  // been turned on its side shows everything upright. Touches follow the turned picture by themselves (the browser
+  // maps them through it); lib/client/opensky-client.js OpenSkyView turns drags and positions back for the modules.
+  // "portrait-right": the screen's top went right (clockwise) → the page turns back a quarter (270°); "portrait-left" → 90°.
+  applyOrientation(o) {
+    const rot = o === "portrait-right" ? 270 : o === "portrait-left" ? 90 : 0;
+    const root = document.documentElement, before = root.dataset.osRot || "";
+    if (rot) root.dataset.osRot = String(rot); else delete root.dataset.osRot;
+    this.orientation = rot ? o : "landscape";
+    this.applyScale();
+    if (this.orientationReady && before !== (root.dataset.osRot || "")) this.orientationChanged();
+    this.orientationReady = true;
+  },
+  orientationChanged() {
+    // pages that measure themselves (the month view, Home's day tiles…) redraw for the new shape
+    window.dispatchEvent(new Event("resize"));
+    this.sendNotification("OPENSKY_ORIENTATION", { orientation: this.orientation, portrait: document.documentElement.classList.contains("os-portrait") });
+    setTimeout(this.fitLabels, 300);
   },
 
   // Light / dark look: body.os-dark (lib/client/dark.css); "auto" follows the sun at home. OPENSKY_THEME {theme} if changed.
@@ -123,6 +153,10 @@ Module.register("MMM-OpenSky-Sidebar", {
       this.applyTheme();
     } else if (n === "OPENSKY_PAST_SET" && payload) {   // Settings changed it (works at once)
       this.applyPast(payload.mode);
+    } else if (n === "OPENSKY_ORIENTATION_SET" && payload) {   // Settings changed it (works at once)
+      this.applyOrientation(payload.orientation);
+    } else if (n === "OPENSKY_IDLE_MINUTES") {   // Settings changed it (works at once)
+      this.idleMinutes = Number(payload) || 0;
     } else if (n === "OPENSKY_FRAME_MINUTES") {   // Settings changed it
       this.frameMinutes = Number(payload) || 0;
     } else if (n === "OPENSKY_TOAST" && payload && payload.message) {
@@ -135,10 +169,15 @@ Module.register("MMM-OpenSky-Sidebar", {
     const t = MM.getModules().withClass("MMM-OpenSky-Timer")[0];
     return !!(t && Array.isArray(t.timers) && t.timers.length);
   },
+  // the Photos page while its slideshow plays: stays on the screen (no going back to Home, no photo frame)
+  photosBusy() {
+    const p = MM.getModules().withClass("MMM-OpenSky-Photos")[0];
+    return !!(p && typeof p.busy === "function" && p.busy());
+  },
 
   async checkIdle() {
-    const limit = this.config.idleReturnMinutes * 60 * 1000;
-    if (this.idleHandled || Date.now() - this.lastActivity < limit) return;
+    const limit = this.idleMinutes * 60 * 1000;
+    if (!(limit > 0) || this.idleHandled || Date.now() - this.lastActivity < limit) return;
     // Touches inside embedded pages (<webview>) never reach this page; the screen service sees every input device
     if (this.config.screenServiceUrl) {
       try {
@@ -151,6 +190,7 @@ Module.register("MMM-OpenSky-Sidebar", {
     this.idleHandled = true;
     const timerPage = this.config.pages.find((p) => p.key === "timer");
     if (timerPage && this.activeIndex === timerPage.index && this.timerBusy()) return;
+    if (this.photosBusy()) return;
     Log.info(`${this.name}: idle, returning to the first page`);
     this.sendNotification("OPENSKY_IDLE_RESET");
     this.sendNotification("HIDE_KEYBOARD");
@@ -169,7 +209,7 @@ Module.register("MMM-OpenSky-Sidebar", {
         if (typeof secs === "number") this.lastActivity = Math.max(this.lastActivity, Date.now() - secs * 1000);
       } catch (e) { /* page events only */ }
     }
-    if (Date.now() - this.lastActivity < limit || this.frameOn || this.isAsleep() || this.timerBusy() || this.uiBusy()) return;
+    if (Date.now() - this.lastActivity < limit || this.frameOn || this.isAsleep() || this.timerBusy() || this.uiBusy() || this.photosBusy()) return;
     this.sendNotification("HIDE_KEYBOARD");
     this.sendNotification("OPENSKY_FRAME_REQUEST");
   },

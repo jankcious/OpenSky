@@ -6,7 +6,7 @@
 const NodeHelper = require("node_helper");
 const path = require("path");
 const lib = (f) => require(path.join(global.root_path, "modules", "opensky-lib", f));
-const { createPhotoSource } = lib("photos.js");
+const { createPhotoSource, explain } = lib("photos.js");
 const { secret } = lib("secrets.js");
 
 module.exports = NodeHelper.create({
@@ -35,11 +35,7 @@ module.exports = NodeHelper.create({
       try {
         this.sendSocketNotification("PHOTO", await this.source.next());
       } catch (e) {
-        const folder = this.settings.provider === "immich" ? null : (this.settings.folder || "~/Pictures");
-        const message = /no photos/.test(e.message) && folder
-          ? `Add photos from your phone\nSettings → Set up from your phone → Photos\nor put them in ${folder} on the Pi${this.settings.usb !== false ? ", or a folder named OpenSky on a USB stick" : ""}`
-          : e.message;
-        this.sendSocketNotification("PHOTO_ERROR", { message });
+        this.sendSocketNotification("PHOTO_ERROR", { message: explain(this.settings, e) });
       }
     }
   }

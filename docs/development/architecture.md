@@ -46,9 +46,18 @@ opensky/
 | MMM-OpenSky-Embed ✅ | MMM-EmbedURL + MMM-Finance ideas | one instance per `embeds.<key>` page, told apart by the class `opensky-embed-<key>` (MMM-pages matches classes); `<webview>` (electronOptions.webviewTag); PIN in secrets.json checked by the node helper (timing-safe, 5 tries → 30 s); config.js only learns whether a PIN exists + its length |
 | MMM-OpenSky-Music ✅ (add-on) | — | page `music`; `lib/music.js` reads what's playing from go-librespot's API (Spotify Connect, `OPENSKY_SPOTIFY_API`) and shairport-sync's MPRIS on the session bus via `busctl` (AirPlay, `OPENSKY_BUSCTL` in tests), polls 1 s while shown or playing; buttons go back the same way; the volume slider is Settings' (`OPENSKY_VOLUME_SET` / `OPENSKY_VOLUME`); other speakers = Home Assistant media players (`music.speakers`, `/api/states/<entity>`, `media_player.*` services, cover art fetched by the helper → data: URL, token never on the page) as tabs; the shown tab: tapped › playing › still paused › first |
 | MMM-OpenSky-Keyboard ✅ | MMM-Keyboard (heavily modified fork) | own, dependency-free: follows focus (text boxes only), hides when the box goes away (MutationObserver — Chromium sends no focus event when a focused node is removed), `body.kb-open` moves popups up |
+| MMM-OpenSky-Photos ✅ | — | page `photos`: full-screen slideshow, its own node helper + source (`lib/photos.js`, same `photos` settings as Home, route `/opensky-photos/<id>`); swipe = pointer events on a `touch-action: none` stage (touch, mouse and pen alike), history of shown sets for going back, one set preloaded ahead; `busy()` (playing, on screen) keeps the Sidebar from auto-returning or starting the photo frame; hides the header region while shown (`body.os-photos-page`: the top bar is a fixed region painted after the pages, so no z-index can cover it) |
 
 Community modules used (all MIT): MMM-CalendarExt3 (MMRIZE), MMM-Keyboard (lavolp3), MMM-Todoist (cbrooker),
 MMM-pages (edward-shen), MMM-Remote-Control (Jopyth), MMM-HomeAssistant (ambarusa), MMM-EmbedURL (Tom-Hirschberger).
+
+## Built-in page IDs and migration
+Page IDs are shared by the sidebar, `pages`, and `embeds` keys, so a new built-in page must reserve its ID in both
+screen and phone "add web page" flows. The Photos page reserves `photos`. To preserve an older custom page that used
+that key, the Settings helper moves its `embeds` entry, `pages` entry, and `secrets.embeds` entry (including its PIN)
+to `photos-web`, and keeps a settings `.bak`. `config.js` applies the same mapping in memory and checks the old secret
+key during startup, so the built-in page and custom page still render while the helper persists the migration. Keep
+both paths and `tools/scenarios/photos-web-rename.js` together when changing this migration.
 
 ## Google Calendar (lib/google-calendar.js)
 Same process as other MagicMirror Google modules (the user's own Desktop-app OAuth client) but guided from phone setup:
@@ -66,6 +75,34 @@ Guards: Host header must name this Pi (DNS rebinding), POSTs need `X-OpenSky: 1`
 script/style — the page sets styles through the DOM), no-store. `/api/state` returns opensky.json + the *paths* of
 set secrets; `/api/save` writes opensky.json (keeps `.bak`) and merges secrets under allowed roots (chmod 600).
 Phone page: `modules/MMM-OpenSky-Setup/phone/` (no libraries). QR: `lib/client/vendor/qrcode.js` (MIT).
+
+## Screen orientation (portrait)
+`look.orientation` = `"portrait-right"` (screen turned clockwise → the page turns 270°) or `"portrait-left"` (→ 90°).
+The Sidebar sets `html[data-os-rot]`; `css/opensky.css` gives the body the turned size and rotates it, and swaps
+`--vh`/`--vw`. It's done inside the page on purpose: Chromium hit-tests through CSS transforms, so touches stay aligned
+with no compositor or touchscreen calibration (rotating the output with wlr-randr would need a matching libinput
+calibration matrix and labwc `mapToOutput` — easy to get wrong on a kiosk with no mouse). A window taller than wide
+(rotated by the OS instead) gets the same tall layouts without the turn. `html.os-portrait` = tall layouts (design base
+1080×1920 instead of 1920×1080; `applyScale`). Settings changes it live (`OPENSKY_ORIENTATION_SET` → Sidebar →
+`resize` event + `OPENSKY_ORIENTATION {orientation, portrait}` to the modules).
+On a turned page `getBoundingClientRect()` and pointer `clientX/Y` are in the glass's directions: use
+`window.OpenSkyView` (`lib/client/opensky-client.js`): `rect(el)` (the page's own left/top/right/bottom), `delta(dx, dy)`
+(a drag), `point(x, y)`; or `offsetWidth/offsetHeight` for sizes. Tested by `tools/scenarios/portrait.js` (both turns,
+taps, drags, finger swipes, the keyboard, Photos, back to landscape).
+
+## Calendars on / off for now
+`MMM-OpenSky-Calendars` keeps `offCalendars` (names; never saved) next to the profile filter and leaves those events out
+of `CALENDAR_EVENTS`, so every page follows. `OPENSKY_CALENDAR_HIDE {hidden}` sets it; `OPENSKY_IDLE_RESET` clears it;
+`OPENSKY_CALENDAR_SOURCES {sources, hidden}` tells the pages. The button + popup are shared: `OpenSkyCalendarToggle` in
+`lib/client/opensky-client.js` (Home's card header, the Calendar page's toolbar). Test: `tools/scenarios/calendar-toggle.js`.
+
+## Touch input (scrolling)
+Touchscreens reach Chromium as `touch` (the browser scrolls), `mouse` (some screens, or compositor mouse emulation: a
+drag selects text) or `pen` (screens that register as a tablet). `lib/client/dragscroll.js` scrolls for mouse and pen
+drags, and for a finger only when the browser hasn't taken it over (no `pointercancel`, the list hasn't moved, past 28 px).
+It skips form fields, scrollbars, `touch-action: none` areas and `[data-no-drag-scroll]`. MagicMirror hides every
+scrollbar (`main.css`); Settings brings back a finger-sized one. `OpenSkyDragScroll.lastInput` is shown in Settings →
+System. Tests: `tools/scenarios/drag-scroll.js` (+ `-scaled`).
 
 ## Services
 - **Screen service** (from the reference build's `monitor_control.py`): on/off/status HTTP API, wake-on-touch,
